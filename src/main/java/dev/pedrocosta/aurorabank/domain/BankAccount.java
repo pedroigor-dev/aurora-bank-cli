@@ -1,5 +1,6 @@
 package dev.pedrocosta.aurorabank.domain;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Currency;
@@ -17,6 +18,7 @@ public final class BankAccount {
     private final AccountType type;
     private final Money overdraftLimit;
     private final List<LedgerEntry> entries = new ArrayList<>();
+    private final List<InvestmentPosition> investments = new ArrayList<>();
     private Money balance;
 
     private BankAccount(
@@ -103,6 +105,46 @@ public final class BankAccount {
         }
     }
 
+    public synchronized UUID invest(
+            Money amount,
+            InvestmentType investmentType,
+            BigDecimal annualRate,
+            Instant investedAt) {
+        Objects.requireNonNull(investmentType, "O tipo do investimento e obrigatorio.");
+        requireAvailableBalance(amount);
+        amount.requirePositive();
+        requireBrl(amount);
+
+        UUID investmentId = UUID.randomUUID();
+        InvestmentPosition position = new InvestmentPosition(
+                investmentId, investmentType, amount, annualRate, investedAt);
+        debitUnchecked(
+                amount,
+                TransactionType.INVESTMENT_APPLICATION,
+                "Aplicacao em " + investmentType,
+                investmentId.toString(),
+                investedAt);
+        investments.add(position);
+        return investmentId;
+    }
+
+    public synchronized Money redeemInvestment(UUID investmentId, Instant redeemedAt) {
+        InvestmentPosition position = investments.stream()
+                .filter(investment -> investment.id().equals(investmentId))
+                .findFirst()
+                .orElseThrow(() -> new InvestmentNotFoundException(investmentId));
+        Money redemptionValue = position.estimatedValueAt(redeemedAt);
+
+        investments.remove(position);
+        creditUnchecked(
+                redemptionValue,
+                TransactionType.INVESTMENT_REDEMPTION,
+                "Resgate de " + position.type(),
+                investmentId.toString(),
+                redeemedAt);
+        return redemptionValue;
+    }
+
     private void credit(
             Money amount,
             TransactionType transactionType,
@@ -175,6 +217,16 @@ public final class BankAccount {
 
     public synchronized List<LedgerEntry> entries() {
         return List.copyOf(entries);
+    }
+
+    public synchronized List<InvestmentPosition> investments() {
+        return List.copyOf(investments);
+    }
+
+    public synchronized Money portfolioValue(Instant date) {
+        return investments.stream()
+                .map(investment -> investment.estimatedValueAt(date))
+                .reduce(Money.zero(BRL), Money::add);
     }
 
     public AccountId id() {
