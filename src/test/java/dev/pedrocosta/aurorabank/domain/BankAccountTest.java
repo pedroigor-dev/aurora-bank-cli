@@ -3,7 +3,10 @@ package dev.pedrocosta.aurorabank.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -96,6 +99,36 @@ class BankAccountTest {
                         NOW))
                 .isInstanceOf(DomainException.class)
                 .hasMessageContaining("poupanca");
+    }
+
+    @Test
+    void shouldMoveMoneyBetweenTheAccountAndInvestmentPortfolio() {
+        BankAccount account = checkingAccount("0001-00000001", "1000.00", "0.00");
+
+        UUID investmentId = account.invest(
+                Money.brl("400.00"), InvestmentType.CDB, new BigDecimal("0.1200"), NOW);
+
+        assertThat(account.balance()).isEqualTo(Money.brl("600.00"));
+        assertThat(account.portfolioValue(NOW)).isEqualTo(Money.brl("400.00"));
+        assertThat(account.investments()).singleElement().extracting(InvestmentPosition::id)
+                .isEqualTo(investmentId);
+
+        Money redeemed = account.redeemInvestment(investmentId, NOW.plus(30, ChronoUnit.DAYS));
+
+        assertThat(redeemed).isGreaterThan(Money.brl("400.00"));
+        assertThat(account.balance()).isEqualTo(Money.brl("1003.96"));
+        assertThat(account.investments()).isEmpty();
+        assertThat(account.entries().getLast().type()).isEqualTo(TransactionType.INVESTMENT_REDEMPTION);
+    }
+
+    @Test
+    void shouldNotChangeTheBalanceWhenAnInvestmentDoesNotExist() {
+        BankAccount account = checkingAccount("0001-00000001", "1000.00", "0.00");
+
+        assertThatThrownBy(() -> account.redeemInvestment(UUID.randomUUID(), NOW))
+                .isInstanceOf(InvestmentNotFoundException.class);
+
+        assertThat(account.balance()).isEqualTo(Money.brl("1000.00"));
     }
 
     private static void transferRepeatedly(BankAccount source, BankAccount destination, String prefix) {
