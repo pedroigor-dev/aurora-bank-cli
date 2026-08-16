@@ -3,15 +3,21 @@ package dev.pedrocosta.aurorabank.presentation;
 import dev.pedrocosta.aurorabank.application.model.AccountSnapshot;
 import dev.pedrocosta.aurorabank.application.service.DepositFundsService;
 import dev.pedrocosta.aurorabank.application.service.GetAccountsService;
+import dev.pedrocosta.aurorabank.application.service.ManageInvestmentsService;
 import dev.pedrocosta.aurorabank.application.service.TransferFundsService;
 import dev.pedrocosta.aurorabank.application.service.WithdrawFundsService;
 import dev.pedrocosta.aurorabank.domain.AccountNumber;
 import dev.pedrocosta.aurorabank.domain.DomainException;
+import dev.pedrocosta.aurorabank.domain.InvestmentPosition;
+import dev.pedrocosta.aurorabank.domain.InvestmentType;
 import dev.pedrocosta.aurorabank.domain.LedgerEntry;
 import dev.pedrocosta.aurorabank.domain.Money;
 import java.io.PrintWriter;
+import java.math.BigDecimal;
+import java.math.MathContext;
 import java.util.Objects;
 import java.util.Scanner;
+import java.util.UUID;
 
 public final class BankingConsole {
 
@@ -21,6 +27,7 @@ public final class BankingConsole {
     private final DepositFundsService deposits;
     private final WithdrawFundsService withdrawals;
     private final TransferFundsService transfers;
+    private final ManageInvestmentsService investments;
 
     public BankingConsole(
             Scanner input,
@@ -28,13 +35,15 @@ public final class BankingConsole {
             GetAccountsService getAccounts,
             DepositFundsService deposits,
             WithdrawFundsService withdrawals,
-            TransferFundsService transfers) {
+            TransferFundsService transfers,
+            ManageInvestmentsService investments) {
         this.input = Objects.requireNonNull(input);
         this.output = Objects.requireNonNull(output);
         this.getAccounts = Objects.requireNonNull(getAccounts);
         this.deposits = Objects.requireNonNull(deposits);
         this.withdrawals = Objects.requireNonNull(withdrawals);
         this.transfers = Objects.requireNonNull(transfers);
+        this.investments = Objects.requireNonNull(investments);
     }
 
     public void run() {
@@ -46,7 +55,7 @@ public final class BankingConsole {
             String option = read("Escolha uma opcao: ");
             try {
                 running = handle(option);
-            } catch (DomainException | NumberFormatException exception) {
+            } catch (DomainException | IllegalArgumentException exception) {
                 output.println();
                 output.println("Nao foi possivel concluir: " + exception.getMessage());
             }
@@ -76,6 +85,18 @@ public final class BankingConsole {
             }
             case "5" -> {
                 showStatement();
+                yield true;
+            }
+            case "6" -> {
+                invest();
+                yield true;
+            }
+            case "7" -> {
+                showPortfolio();
+                yield true;
+            }
+            case "8" -> {
+                redeemInvestment();
                 yield true;
             }
             case "0" -> false;
@@ -146,16 +167,70 @@ public final class BankingConsole {
         }
     }
 
+    private void invest() {
+        AccountNumber account = readAccount("Conta para investimento: ");
+        Money amount = readMoney("Valor da aplicacao: ");
+        InvestmentType type = readInvestmentType();
+        BigDecimal annualRate = readDecimal("Taxa anual estimada (ex.: 12,50): ")
+                .divide(new BigDecimal("100"), MathContext.DECIMAL128);
+        UUID investmentId = investments.invest(account, amount, type, annualRate);
+        output.println("Aplicacao registrada. Identificador: " + investmentId);
+    }
+
+    private void showPortfolio() {
+        AccountSnapshot account = getAccounts.byNumber(readAccount("Conta para carteira: "));
+        output.println();
+        output.println("CARTEIRA " + account.number());
+        output.println("Valor estimado: " + ConsolePresenter.money(account.portfolioValue()));
+        output.println("--------------------------------------------------------------------------");
+
+        if (account.investments().isEmpty()) {
+            output.println("Esta conta ainda nao possui investimentos.");
+            return;
+        }
+
+        for (InvestmentPosition position : account.investments()) {
+            output.printf(
+                    "%s%n  %-15s | aplicado %s | estimado %s | taxa %s%%%n",
+                    position.id(),
+                    position.type(),
+                    ConsolePresenter.money(position.principal()),
+                    ConsolePresenter.money(position.estimatedValueAt(account.valuedAt())),
+                    position.annualRate().multiply(new BigDecimal("100")).stripTrailingZeros().toPlainString());
+        }
+    }
+
+    private void redeemInvestment() {
+        AccountNumber account = readAccount("Conta para resgate: ");
+        UUID investmentId = UUID.fromString(read("Identificador do investimento: "));
+        Money redeemed = investments.redeem(account, investmentId);
+        output.println("Resgate concluido no valor de " + ConsolePresenter.money(redeemed) + ".");
+    }
+
+    private InvestmentType readInvestmentType() {
+        output.println("1 - CDB");
+        output.println("2 - Tesouro Selic");
+        return switch (read("Produto: ")) {
+            case "1" -> InvestmentType.CDB;
+            case "2" -> InvestmentType.TREASURY_SELIC;
+            default -> throw new DomainException("Produto de investimento desconhecido.");
+        };
+    }
+
     private AccountNumber readAccount(String prompt) {
         return new AccountNumber(read(prompt));
     }
 
     private Money readMoney(String prompt) {
+        return new Money(readDecimal(prompt), java.util.Currency.getInstance("BRL"));
+    }
+
+    private BigDecimal readDecimal(String prompt) {
         String value = read(prompt);
         String normalized = value.contains(",")
                 ? value.replace(".", "").replace(',', '.')
                 : value;
-        return Money.brl(normalized);
+        return new BigDecimal(normalized);
     }
 
     private String read(String prompt) {
@@ -182,6 +257,9 @@ public final class BankingConsole {
         output.println("3 - Sacar");
         output.println("4 - Transferir");
         output.println("5 - Consultar extrato");
+        output.println("6 - Investir");
+        output.println("7 - Consultar carteira");
+        output.println("8 - Resgatar investimento");
         output.println("0 - Sair");
     }
 }

@@ -5,18 +5,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.pedrocosta.aurorabank.application.service.DepositFundsService;
 import dev.pedrocosta.aurorabank.application.service.GetAccountsService;
+import dev.pedrocosta.aurorabank.application.service.ManageInvestmentsService;
 import dev.pedrocosta.aurorabank.application.service.OpenAccountService;
 import dev.pedrocosta.aurorabank.application.service.TransferFundsService;
 import dev.pedrocosta.aurorabank.application.service.WithdrawFundsService;
 import dev.pedrocosta.aurorabank.domain.AccountNumber;
 import dev.pedrocosta.aurorabank.domain.AccountType;
 import dev.pedrocosta.aurorabank.domain.CustomerId;
+import dev.pedrocosta.aurorabank.domain.InvestmentType;
 import dev.pedrocosta.aurorabank.domain.Money;
 import dev.pedrocosta.aurorabank.infrastructure.InMemoryAccountRepository;
 import dev.pedrocosta.aurorabank.infrastructure.SequentialAccountNumberGenerator;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -30,6 +34,7 @@ class BankingServicesTest {
     private DepositFundsService deposits;
     private WithdrawFundsService withdrawals;
     private TransferFundsService transfers;
+    private ManageInvestmentsService investments;
 
     @BeforeEach
     void setUp() {
@@ -37,10 +42,11 @@ class BankingServicesTest {
         accounts = new InMemoryAccountRepository();
         openAccounts = new OpenAccountService(
                 accounts, new SequentialAccountNumberGenerator("0001", 1), clock);
-        getAccounts = new GetAccountsService(accounts);
+        getAccounts = new GetAccountsService(accounts, clock);
         deposits = new DepositFundsService(accounts, clock);
         withdrawals = new WithdrawFundsService(accounts, clock);
         transfers = new TransferFundsService(accounts, () -> "TRF-TEST", clock);
+        investments = new ManageInvestmentsService(accounts, clock);
     }
 
     @Test
@@ -93,6 +99,22 @@ class BankingServicesTest {
         assertThat(getAccounts.all())
                 .extracting(snapshot -> snapshot.number())
                 .containsExactly("0001-00000001", "0001-00000002");
+    }
+
+    @Test
+    void shouldApplyAndRedeemAnInvestmentThroughTheUseCase() {
+        AccountNumber account = openCheckingAccount("1000.00");
+
+        UUID investmentId = investments.invest(
+                account, Money.brl("300.00"), InvestmentType.CDB, new BigDecimal("0.11"));
+
+        assertThat(getAccounts.byNumber(account).balance()).isEqualTo(Money.brl("700.00"));
+        assertThat(getAccounts.byNumber(account).portfolioValue()).isEqualTo(Money.brl("300.00"));
+
+        Money redeemed = investments.redeem(account, investmentId);
+
+        assertThat(redeemed).isEqualTo(Money.brl("300.00"));
+        assertThat(getAccounts.byNumber(account).balance()).isEqualTo(Money.brl("1000.00"));
     }
 
     private AccountNumber openCheckingAccount(String openingDeposit) {

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.pedrocosta.aurorabank.application.service.DepositFundsService;
 import dev.pedrocosta.aurorabank.application.service.GetAccountsService;
+import dev.pedrocosta.aurorabank.application.service.ManageInvestmentsService;
 import dev.pedrocosta.aurorabank.application.service.OpenAccountService;
 import dev.pedrocosta.aurorabank.application.service.TransferFundsService;
 import dev.pedrocosta.aurorabank.application.service.WithdrawFundsService;
@@ -75,6 +76,29 @@ class BankingConsoleTest {
                 .contains("Sessao encerrada");
     }
 
+    @Test
+    void shouldApplyAnInvestmentAndShowItInThePortfolio() {
+        ConsoleFixture fixture = consoleWithInput("""
+                6
+                0001-00000001
+                200,00
+                1
+                12,50
+                7
+                0001-00000001
+                0
+                """);
+
+        fixture.console().run();
+
+        assertThat(fixture.output())
+                .contains("Aplicacao registrada. Identificador:")
+                .contains("CARTEIRA 0001-00000001")
+                .contains("CDB")
+                .contains("R$ 200,00")
+                .contains("12.5%");
+    }
+
     private static ConsoleFixture consoleWithInput(String commands) {
         InMemoryAccountRepository accounts = new InMemoryAccountRepository();
         OpenAccountService openAccounts = new OpenAccountService(
@@ -88,10 +112,11 @@ class BankingConsoleTest {
         BankingConsole console = new BankingConsole(
                 new Scanner(commands),
                 new PrintWriter(text, true),
-                new GetAccountsService(accounts),
+                new GetAccountsService(accounts, CLOCK),
                 new DepositFundsService(accounts, CLOCK),
                 new WithdrawFundsService(accounts, CLOCK),
-                new TransferFundsService(accounts, () -> "TRF-CONSOLE", CLOCK));
+                new TransferFundsService(accounts, () -> "TRF-CONSOLE", CLOCK),
+                new ManageInvestmentsService(accounts, CLOCK));
         return new ConsoleFixture(console, text);
     }
 

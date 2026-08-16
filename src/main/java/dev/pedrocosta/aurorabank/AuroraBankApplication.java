@@ -2,6 +2,7 @@ package dev.pedrocosta.aurorabank;
 
 import dev.pedrocosta.aurorabank.application.service.DepositFundsService;
 import dev.pedrocosta.aurorabank.application.service.GetAccountsService;
+import dev.pedrocosta.aurorabank.application.service.ManageInvestmentsService;
 import dev.pedrocosta.aurorabank.application.service.OpenAccountService;
 import dev.pedrocosta.aurorabank.application.service.TransferFundsService;
 import dev.pedrocosta.aurorabank.application.service.WithdrawFundsService;
@@ -32,10 +33,11 @@ public final class AuroraBankApplication {
         BankingConsole console = new BankingConsole(
                 new Scanner(System.in),
                 new PrintWriter(System.out, true),
-                new GetAccountsService(accounts),
+                new GetAccountsService(accounts, clock),
                 new DepositFundsService(accounts, clock),
                 new WithdrawFundsService(accounts, clock),
-                new TransferFundsService(accounts, new UuidTransferReferenceGenerator(), clock));
+                new TransferFundsService(accounts, new UuidTransferReferenceGenerator(), clock),
+                new ManageInvestmentsService(accounts, clock));
 
         console.run();
     }
@@ -53,4 +55,3 @@ public final class AuroraBankApplication {
                 Money.brl("1200.00"));
     }
 }
-
