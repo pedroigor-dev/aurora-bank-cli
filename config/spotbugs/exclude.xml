@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter>
+    <!--
+      Application services keep references to ports by design. Those ports are collaborators,
+      not mutable state returned to callers. The console likewise owns its injected I/O adapters.
+    -->
+    <Match>
+        <Or>
+            <Package name="dev.pedrocosta.aurorabank.application.service"/>
+            <Package name="dev.pedrocosta.aurorabank.presentation"/>
+        </Or>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+    </Match>
+</FindBugsFilter>

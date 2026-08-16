@@ -14,6 +14,8 @@ import dev.pedrocosta.aurorabank.infrastructure.SequentialAccountNumberGenerator
 import dev.pedrocosta.aurorabank.infrastructure.UuidTransferReferenceGenerator;
 import dev.pedrocosta.aurorabank.presentation.BankingConsole;
 import java.io.PrintWriter;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Scanner;
 
@@ -31,8 +33,8 @@ public final class AuroraBankApplication {
         seedDemoAccounts(openAccounts);
 
         BankingConsole console = new BankingConsole(
-                new Scanner(System.in),
-                new PrintWriter(System.out, true),
+                new Scanner(System.in, StandardCharsets.UTF_8),
+                new PrintWriter(new OutputStreamWriter(System.out, StandardCharsets.UTF_8), true),
                 new GetAccountsService(accounts, clock),
                 new DepositFundsService(accounts, clock),
                 new WithdrawFundsService(accounts, clock),
