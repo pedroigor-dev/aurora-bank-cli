@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "Se este projeto ajudar seu estudo, cite-o usando os dados abaixo."
+title: "Aurora Bank CLI"
+type: software
+authors:
+  - family-names: "Costa"
+    given-names: "Pedro"
+repository-code: "https://github.com/pedroigor-dev/aurora-bank-cli"
+license: MIT
+version: 1.0.0
+date-released: 2026-08-16
