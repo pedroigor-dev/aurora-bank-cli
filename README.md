@@ -161,5 +161,4 @@ O [modelo de ameaças](docs/threat-model.md) registra o que seria necessário an
 
 ## Licença
 
-Código disponível sob a [licença MIT](LICENSE). Criado por Pedro Costa como o primeiro projeto da série Projetos 2026 DEV.
-
+Código disponível sob a [licença MIT](LICENSE). Criado por Pedro Igor Campos Costa como o primeiro projeto da série Projetos 2026 DEV.

@@ -4,7 +4,7 @@ title: "Aurora Bank CLI"
 type: software
 authors:
   - family-names: "Costa"
-    given-names: "Pedro"
+    given-names: "Pedro Igor Campos"
 repository-code: "https://github.com/pedroigor-dev/aurora-bank-cli"
 license: MIT
 version: 1.0.0
